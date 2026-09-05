@@ -18,6 +18,7 @@
   }
 
   #gameWrap {
+    width: min(477px, 100vw, calc(100vh * 477 / 640));
     position: relative;
     border: 3px solid #3ddc6a;
     border-radius: 8px;
@@ -27,6 +28,8 @@
 
   canvas {
     display: block;
+    width: 100%;
+    height: auto;
     background: #101010;
     touch-action: none;
   }
@@ -248,6 +251,10 @@
   const canvas = document.getElementById('game');
   const ctx = canvas.getContext('2d');
   const W = canvas.width, H = canvas.height;
+  const DPR = window.devicePixelRatio || 1;
+  canvas.width = W * DPR;
+  canvas.height = H * DPR;
+  ctx.scale(DPR, DPR);
 
   const screens = {
     name: document.getElementById('nameScreen'),
