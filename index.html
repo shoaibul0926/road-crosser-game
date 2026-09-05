@@ -481,7 +481,11 @@
       const gap = type === 'road' ? 150 : 190;
       let x = Math.random() * gap;
       while (x < W + gap) {
-        entities.push({ x: speed < 0 ? W - x : x, w, speed });
+        // Per-vehicle speed jitter (±15%) so a lane reads as independent
+        // drivers/logs rather than one robotic conveyor belt all moving in
+        // lockstep at an identical speed.
+        const jitter = 0.85 + Math.random() * 0.3;
+        entities.push({ x: speed < 0 ? W - x : x, w, speed: speed * jitter });
         x += gap + Math.random() * 60;
       }
       return entities;
