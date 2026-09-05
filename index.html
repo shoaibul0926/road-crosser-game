@@ -1,0 +1,748 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Road Crosser</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: radial-gradient(ellipse at center, #001a0d 0%, #000000 100%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    font-family: 'Segoe UI', Arial, sans-serif;
+    overflow: hidden;
+  }
+
+  #gameWrap {
+    position: relative;
+    border: 3px solid #3ddc6a;
+    border-radius: 8px;
+    box-shadow: 0 0 25px #3ddc6a88, inset 0 0 25px #00220f88;
+    background: #000;
+  }
+
+  canvas {
+    display: block;
+    background: #101010;
+    touch-action: none;
+  }
+
+  #hud {
+    position: absolute;
+    top: 10px;
+    left: 14px;
+    right: 14px;
+    display: flex;
+    justify-content: space-between;
+    color: #d8ffe6;
+    font-size: 16px;
+    text-shadow: 0 0 8px #3ddc6a;
+    pointer-events: none;
+    letter-spacing: 1px;
+  }
+
+  #muteBtn {
+    position: absolute;
+    top: 40px;
+    right: 12px;
+    z-index: 5;
+    background: rgba(0, 30, 15, 0.6);
+    border: 1px solid #3ddc6a88;
+    color: #d8ffe6;
+    border-radius: 50%;
+    width: 30px;
+    height: 30px;
+    font-size: 15px;
+    cursor: pointer;
+    line-height: 1;
+  }
+
+  .screen {
+    position: absolute;
+    inset: 0;
+    z-index: 20;
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0, 15, 8, 0.92);
+    color: #fff;
+    text-align: center;
+    padding: 20px;
+    overflow-y: auto;
+  }
+  .screen.active { display: flex; }
+
+  .logo {
+    font-size: 28px;
+    color: #3ddc6a;
+    text-shadow: 0 0 20px #3ddc6a;
+    margin-bottom: 10px;
+    letter-spacing: 2px;
+  }
+
+  .subtitle {
+    color: #d8ffe6;
+    margin: 4px 0 14px;
+    font-size: 14px;
+    max-width: 400px;
+    line-height: 1.5;
+  }
+
+  .big-score {
+    font-size: 34px;
+    color: #ffe94a;
+    margin: 6px 0;
+    text-shadow: 0 0 10px #ffb700;
+  }
+
+  .menu-btn {
+    margin-top: 10px;
+    padding: 11px 30px;
+    font-size: 15px;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    letter-spacing: 1px;
+    font-weight: bold;
+    transition: transform 0.1s;
+    width: 220px;
+    max-width: 80%;
+  }
+  .menu-btn:hover { transform: scale(1.05); }
+  .menu-btn:active { transform: scale(0.97); }
+  .menu-btn.primary { background: linear-gradient(180deg, #3ddc6a, #1c8a3d); color: #001a0d; box-shadow: 0 0 15px #3ddc6a99; }
+  .menu-btn.secondary { background: linear-gradient(180deg, #164a2a, #0c2e18); color: #d8ffe6; border: 1px solid #3ddc6a88; }
+  .menu-btn.ghost { background: transparent; color: #d8ffe6; border: 1px solid #3ddc6a55; }
+
+  #nameInput {
+    padding: 10px 14px;
+    font-size: 16px;
+    border-radius: 6px;
+    border: 1px solid #3ddc6a88;
+    background: #082b16;
+    color: #fff;
+    text-align: center;
+    width: 220px;
+    max-width: 80%;
+    margin-bottom: 6px;
+  }
+
+  .mode-card {
+    width: 290px;
+    max-width: 85%;
+    background: #072a15;
+    border: 2px solid #164a2a;
+    border-radius: 8px;
+    padding: 14px 16px;
+    margin: 8px 0;
+    cursor: pointer;
+    text-align: left;
+    transition: border-color 0.15s, transform 0.15s;
+  }
+  .mode-card:hover { border-color: #3ddc6a; transform: translateY(-2px); }
+  .mode-card h3 { font-size: 15px; color: #3ddc6a; margin-bottom: 6px; }
+  .mode-card p { font-size: 13px; color: #d8ffe6; line-height: 1.4; margin: 0; }
+
+  #leaderboardList { width: 100%; max-width: 340px; max-height: 280px; overflow-y: auto; margin-bottom: 10px; }
+  .lb-row { display: flex; flex-direction: column; padding: 6px 10px; border-bottom: 1px solid #164a2a; font-size: 13px; text-align: left; }
+  .lb-top { display: flex; justify-content: space-between; align-items: center; }
+  .lb-rank { color: #ffe94a; margin-right: 6px; }
+  .lb-name { color: #fff; }
+  .lb-score { color: #7effa0; font-weight: bold; }
+  .lb-meta { color: #6fa084; font-size: 11px; margin-top: 2px; }
+
+  #howToList { text-align: left; max-width: 360px; margin: 6px 0 14px; padding-left: 18px; color: #d8ffe6; font-size: 14px; line-height: 1.6; }
+
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+
+<div id="gameWrap">
+  <canvas id="game" width="477" height="640"></canvas>
+
+  <div id="hud">
+    <span id="scoreDisplay">Score: 0</span>
+    <span id="timeDisplay">Time: 25s</span>
+    <span id="statusDisplay">Lives: 3</span>
+  </div>
+
+  <button id="muteBtn" title="Toggle sound">🔊</button>
+
+  <!-- ===================== NAME ENTRY ===================== -->
+  <div id="nameScreen" class="screen active">
+    <div class="logo">🐸 ROAD CROSSER</div>
+    <p class="subtitle">Enter your name to get started</p>
+    <input type="text" id="nameInput" placeholder="Your name" maxlength="14" autocomplete="off">
+    <button class="menu-btn primary" id="nameContinueBtn">Continue</button>
+  </div>
+
+  <!-- ===================== MAIN MENU ===================== -->
+  <div id="menuScreen" class="screen">
+    <div class="logo">🐸 ROAD CROSSER</div>
+    <div id="welcomeText" class="subtitle">Welcome, <span id="welcomeName">Player</span>! <button class="menu-btn ghost" id="editNameBtn" style="width:auto;padding:4px 10px;margin:0 0 0 6px;display:inline-block;">✏️</button></div>
+    <button class="menu-btn primary" id="newGameBtn">🎮 New Game</button>
+    <button class="menu-btn secondary" id="leaderboardBtn">🏆 Leaderboard</button>
+    <button class="menu-btn ghost" id="howToBtn">❓ How to Play</button>
+  </div>
+
+  <!-- ===================== MODE SELECT ===================== -->
+  <div id="modeSelectScreen" class="screen">
+    <div class="logo">Choose a Mode</div>
+    <p class="subtitle">Pick how you want to play</p>
+
+    <div class="mode-card" id="modeCardClassic">
+      <h3>🚗 Classic</h3>
+      <p>25 seconds per life to reach a lily pad. Moderate traffic and current.</p>
+    </div>
+
+    <div class="mode-card" id="modeCardRush">
+      <h3>🌊 Rush</h3>
+      <p>Only 15 seconds per life, faster cars and swifter logs — but bigger rewards.</p>
+    </div>
+
+    <button class="menu-btn ghost" id="backToMenuBtn">← Back</button>
+  </div>
+
+  <!-- ===================== LEADERBOARD ===================== -->
+  <div id="leaderboardScreen" class="screen">
+    <div class="logo">🏆 Leaderboard</div>
+    <p class="subtitle">Best scores on this device</p>
+    <div id="leaderboardList"></div>
+    <div id="leaderboardEmpty" class="subtitle" style="display:none;">No games played yet — go set a record!</div>
+    <button class="menu-btn ghost" id="lbBackBtn">← Back</button>
+  </div>
+
+  <!-- ===================== HOW TO PLAY ===================== -->
+  <div id="howToScreen" class="screen">
+    <div class="logo">❓ How to Play</div>
+    <ul id="howToList">
+      <li>Arrow keys / WASD (or swipe) hop your frog one square at a time.</li>
+      <li>Cross the road without getting hit — cars move in alternating lanes.</li>
+      <li>Cross the river by riding logs — fall in the water and you lose a life.</li>
+      <li>Reach an empty lily pad at the top to score. Fill all 5 to advance a level.</li>
+      <li>Each life has a time limit — don't dawdle!</li>
+    </ul>
+    <button class="menu-btn ghost" id="howToBackBtn">← Back</button>
+  </div>
+
+  <!-- ===================== RESULTS ===================== -->
+  <div id="resultsScreen" class="screen">
+    <div class="logo">🐸 GAME OVER 🐸</div>
+    <div class="subtitle" id="resultsMeta">Player · Mode</div>
+    <div class="big-score" id="finalScore">0</div>
+    <p class="subtitle" id="resultsStat">Reached level 1</p>
+    <button class="menu-btn primary" id="playAgainBtn">🔁 Play Again</button>
+    <button class="menu-btn secondary" id="changeModeBtn">🎯 Change Mode</button>
+    <button class="menu-btn ghost" id="mainMenuBtn">🏠 Main Menu</button>
+  </div>
+</div>
+
+<script>
+(function () {
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+
+  const screens = {
+    name: document.getElementById('nameScreen'),
+    menu: document.getElementById('menuScreen'),
+    modeSelect: document.getElementById('modeSelectScreen'),
+    leaderboard: document.getElementById('leaderboardScreen'),
+    howTo: document.getElementById('howToScreen'),
+    results: document.getElementById('resultsScreen')
+  };
+  function showScreen(name) {
+    Object.values(screens).forEach(s => s.classList.remove('active'));
+    screens[name].classList.add('active');
+  }
+
+  const scoreDisplay = document.getElementById('scoreDisplay');
+  const timeDisplay = document.getElementById('timeDisplay');
+  const statusDisplay = document.getElementById('statusDisplay');
+  const muteBtn = document.getElementById('muteBtn');
+
+  const nameInput = document.getElementById('nameInput');
+  const nameContinueBtn = document.getElementById('nameContinueBtn');
+  const welcomeName = document.getElementById('welcomeName');
+  const editNameBtn = document.getElementById('editNameBtn');
+  const newGameBtn = document.getElementById('newGameBtn');
+  const leaderboardBtn = document.getElementById('leaderboardBtn');
+  const howToBtn = document.getElementById('howToBtn');
+  const modeCardClassic = document.getElementById('modeCardClassic');
+  const modeCardRush = document.getElementById('modeCardRush');
+  const backToMenuBtn = document.getElementById('backToMenuBtn');
+  const leaderboardList = document.getElementById('leaderboardList');
+  const leaderboardEmpty = document.getElementById('leaderboardEmpty');
+  const lbBackBtn = document.getElementById('lbBackBtn');
+  const howToBackBtn = document.getElementById('howToBackBtn');
+  const resultsMeta = document.getElementById('resultsMeta');
+  const finalScore = document.getElementById('finalScore');
+  const resultsStat = document.getElementById('resultsStat');
+  const playAgainBtn = document.getElementById('playAgainBtn');
+  const changeModeBtn = document.getElementById('changeModeBtn');
+  const mainMenuBtn = document.getElementById('mainMenuBtn');
+
+  let playerName = 'Player';
+  let selectedMode = 'classic';
+  const MODES = {
+    classic: { name: 'Classic', speedMul: 1,   timeLimit: 1500, goalBonus: 200 },
+    rush:    { name: 'Rush',    speedMul: 1.5, timeLimit: 900,  goalBonus: 320 }
+  };
+
+  // ---------- audio ----------
+  let audioCtx = null;
+  let muted = localStorage.getItem('rcMuted') === '1';
+  muteBtn.textContent = muted ? '🔇' : '🔊';
+
+  function ensureAudio() {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+  }
+  function tone(freq, duration, type, gainVal, glideTo, delay) {
+    if (muted) return;
+    try {
+      ensureAudio();
+      const t0 = audioCtx.currentTime + (delay || 0);
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type || 'sine';
+      osc.frequency.setValueAtTime(freq, t0);
+      if (glideTo) osc.frequency.exponentialRampToValueAtTime(glideTo, t0 + duration);
+      gain.gain.setValueAtTime(gainVal || 0.12, t0);
+      gain.gain.exponentialRampToValueAtTime(0.001, t0 + duration);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(t0);
+      osc.stop(t0 + duration);
+    } catch (e) { /* ignore */ }
+  }
+  function noiseBurst(duration, gainVal, filterFreq, type) {
+    if (muted) return;
+    try {
+      ensureAudio();
+      const bufSize = audioCtx.sampleRate * duration;
+      const buf = audioCtx.createBuffer(1, bufSize, audioCtx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < bufSize; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / bufSize);
+      const src = audioCtx.createBufferSource();
+      src.buffer = buf;
+      const filt = audioCtx.createBiquadFilter();
+      filt.type = type || 'lowpass';
+      filt.frequency.value = filterFreq || 1200;
+      const gain = audioCtx.createGain();
+      gain.gain.setValueAtTime(gainVal || 0.15, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+      src.connect(filt); filt.connect(gain); gain.connect(audioCtx.destination);
+      src.start();
+    } catch (e) { /* ignore */ }
+  }
+  // Bouncy-hop sound identity: a short upward chirp for each hop, a
+  // splashy noise burst for the water and a crunchy thud for traffic hits.
+  const sfxClick = () => tone(500, 0.06, 'triangle', 0.08, 750);
+  const sfxHop = () => tone(440, 0.05, 'square', 0.06, 620);
+  const sfxSplash = () => { noiseBurst(0.25, 0.2, 900, 'bandpass'); tone(200, 0.2, 'sine', 0.08, 90); };
+  const sfxCrash = () => { noiseBurst(0.3, 0.24, 500); tone(110, 0.3, 'sawtooth', 0.14, 40); };
+  const sfxGoal = () => { tone(660, 0.09, 'sine', 0.1, 990); tone(990, 0.12, 'sine', 0.08, 1320, 0.06); };
+  const sfxLevelUp = () => { [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.14, 'square', 0.08, f * 1.1, i * 0.05)); };
+  const sfxGameOver = () => tone(180, 0.5, 'sawtooth', 0.15, 40);
+
+  // ---------- background music: upbeat marching adventure loop ----------
+  const MUSIC_NOTES = [294, 0, 349, 0, 392, 0, 349, 0, 294, 0, 262, 0, 294, 0, 349, 0];
+  let musicTimer = null, musicStep = 0;
+  function musicStepFn() {
+    const note = MUSIC_NOTES[musicStep % MUSIC_NOTES.length];
+    if (note > 0) tone(note, 0.16, 'triangle', 0.045, note * 1.0);
+    musicStep++;
+  }
+  function startMusic() {
+    stopMusic();
+    musicStep = 0;
+    musicStepFn();
+    musicTimer = setInterval(musicStepFn, 175);
+  }
+  function stopMusic() { if (musicTimer) { clearInterval(musicTimer); musicTimer = null; } }
+
+  muteBtn.addEventListener('click', () => {
+    muted = !muted;
+    localStorage.setItem('rcMuted', muted ? '1' : '0');
+    muteBtn.textContent = muted ? '🔇' : '🔊';
+  });
+
+  // ---------- leaderboard ----------
+  const LB_KEY = 'rcLeaderboard';
+  function loadLeaderboard() {
+    try { return JSON.parse(localStorage.getItem(LB_KEY)) || []; } catch (e) { return []; }
+  }
+  function saveScoreToLeaderboard(name, score, modeName) {
+    const list = loadLeaderboard();
+    list.push({ name, score, mode: modeName, date: new Date().toLocaleDateString() });
+    list.sort((a, b) => b.score - a.score);
+    localStorage.setItem(LB_KEY, JSON.stringify(list.slice(0, 10)));
+  }
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+  function renderLeaderboard() {
+    const list = loadLeaderboard();
+    if (list.length === 0) {
+      leaderboardList.innerHTML = '';
+      leaderboardEmpty.style.display = 'block';
+      return;
+    }
+    leaderboardEmpty.style.display = 'none';
+    leaderboardList.innerHTML = list.map((entry, i) => `
+      <div class="lb-row">
+        <div class="lb-top">
+          <span><span class="lb-rank">#${i + 1}</span><span class="lb-name">${escapeHtml(entry.name)}</span></span>
+          <span class="lb-score">${entry.score}</span>
+        </div>
+        <div class="lb-meta">${escapeHtml(entry.mode)} · ${escapeHtml(entry.date)}</div>
+      </div>
+    `).join('');
+  }
+
+  // ---------- name / menu navigation ----------
+  playerName = localStorage.getItem('rcPlayerName') || 'Player';
+
+  nameContinueBtn.addEventListener('click', () => {
+    const typed = nameInput.value.trim();
+    playerName = typed.length > 0 ? typed : 'Player';
+    localStorage.setItem('rcPlayerName', playerName);
+    welcomeName.textContent = playerName;
+    sfxClick();
+    showScreen('menu');
+  });
+  nameInput.addEventListener('keydown', e => { if (e.key === 'Enter') nameContinueBtn.click(); });
+
+  editNameBtn.addEventListener('click', () => {
+    sfxClick();
+    nameInput.value = playerName === 'Player' ? '' : playerName;
+    showScreen('name');
+  });
+
+  newGameBtn.addEventListener('click', () => { sfxClick(); showScreen('modeSelect'); });
+  leaderboardBtn.addEventListener('click', () => { sfxClick(); renderLeaderboard(); showScreen('leaderboard'); });
+  howToBtn.addEventListener('click', () => { sfxClick(); showScreen('howTo'); });
+  backToMenuBtn.addEventListener('click', () => { sfxClick(); showScreen('menu'); });
+  lbBackBtn.addEventListener('click', () => { sfxClick(); showScreen('menu'); });
+  howToBackBtn.addEventListener('click', () => { sfxClick(); showScreen('menu'); });
+  mainMenuBtn.addEventListener('click', () => { sfxClick(); showScreen('menu'); });
+  changeModeBtn.addEventListener('click', () => { sfxClick(); showScreen('modeSelect'); });
+
+  modeCardClassic.addEventListener('click', () => startGame('classic'));
+  modeCardRush.addEventListener('click', () => startGame('rush'));
+  playAgainBtn.addEventListener('click', () => { sfxClick(); startGame(selectedMode); });
+
+  welcomeName.textContent = playerName;
+
+  // ---------- grid ----------
+  const COLS = 9, ROWS = 13;
+  const CELL = W / COLS;
+  const ROW_H = H / ROWS;
+  const START_ROW = 12, GOAL_ROW = 0;
+  const SLOT_COLS = [0, 2, 4, 6, 8];
+
+  const LANE_TYPE = ['goal','river','river','river','river','river','safe','road','road','road','road','road','safe'];
+  const LANE_DIR  = [0, -1, 1, -1, 1, -1, 0, 1, -1, 1, -1, 1, 0];
+
+  let lanes; // per-row array of entities {x,w,speed}
+  let slots; // 5 booleans, filled or not
+  let player, score, lives, level, gameRunning, timeLeft, maxProgressRow;
+  let particles = [];
+  let animId = null;
+
+  function laneBaseSpeed(row, level) {
+    const type = LANE_TYPE[row];
+    const mul = MODES[selectedMode].speedMul * (1 + (level - 1) * 0.12);
+    if (type === 'road') return (1.4 + (row % 3) * 0.5) * mul;
+    if (type === 'river') return (1.0 + (row % 3) * 0.4) * mul;
+    return 0;
+  }
+
+  function buildLanes() {
+    lanes = LANE_TYPE.map((type, row) => {
+      if (type !== 'road' && type !== 'river') return [];
+      const speed = laneBaseSpeed(row, level) * LANE_DIR[row];
+      const entities = [];
+      const w = type === 'road' ? (36 + (row % 2) * 10) : (70 + (row % 3) * 20);
+      const gap = type === 'road' ? 150 : 190;
+      let x = Math.random() * gap;
+      while (x < W + gap) {
+        entities.push({ x: speed < 0 ? W - x : x, w, speed });
+        x += gap + Math.random() * 60;
+      }
+      return entities;
+    });
+  }
+
+  function resetPlayer() {
+    player = { col: 4, row: START_ROW, x: 4 * CELL, riding: false };
+    timeLeft = MODES[selectedMode].timeLimit;
+  }
+
+  function resetGame() {
+    level = 1;
+    score = 0;
+    lives = 3;
+    gameRunning = true;
+    maxProgressRow = START_ROW;
+    slots = [false, false, false, false, false];
+    particles = [];
+    buildLanes();
+    resetPlayer();
+    updateHud();
+  }
+
+  function updateHud() {
+    scoreDisplay.textContent = 'Score: ' + score;
+    timeDisplay.textContent = 'Time: ' + Math.ceil(timeLeft / 60) + 's';
+    statusDisplay.textContent = 'Lives: ' + '❤️'.repeat(Math.max(0, lives)) + ' L' + level;
+  }
+
+  function spawnParticles(x, y, color, n) {
+    for (let i = 0; i < n; i++) {
+      const ang = Math.random() * Math.PI * 2;
+      const spd = Math.random() * 3 + 1;
+      particles.push({ x, y, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd, life: 22 + Math.random() * 12, maxLife: 34, color });
+    }
+  }
+
+  function loseLife(reason) {
+    lives--;
+    if (reason === 'water') sfxSplash(); else sfxCrash();
+    spawnParticles(player.x + CELL / 2, player.row * ROW_H + ROW_H / 2, reason === 'water' ? '#5ac8ff' : '#ff5a5a', 14);
+    if (lives <= 0) { endGame(); return; }
+    resetPlayer();
+    updateHud();
+  }
+
+  function endGame() {
+    if (!gameRunning) return;
+    gameRunning = false;
+    stopMusic();
+    sfxGameOver();
+    saveScoreToLeaderboard(playerName, score, MODES[selectedMode].name);
+    resultsMeta.textContent = playerName + ' · ' + MODES[selectedMode].name;
+    finalScore.textContent = score;
+    resultsStat.textContent = 'Reached level ' + level;
+    showScreen('results');
+  }
+
+  function tryLandGoal() {
+    const colIdx = Math.max(0, Math.min(COLS - 1, Math.round(player.x / CELL)));
+    const slotIdx = SLOT_COLS.indexOf(colIdx);
+    if (slotIdx === -1 || slots[slotIdx]) {
+      loseLife('road');
+      return;
+    }
+    slots[slotIdx] = true;
+    sfxGoal();
+    score += MODES[selectedMode].goalBonus;
+    spawnParticles(player.x + CELL / 2, ROW_H / 2, '#3ddc6a', 16);
+    if (slots.every(s => s)) {
+      level++;
+      score += 300;
+      sfxLevelUp();
+      slots = [false, false, false, false, false];
+      buildLanes();
+    }
+    resetPlayer();
+    updateHud();
+  }
+
+  function movePlayer(dr, dc) {
+    if (!gameRunning) return;
+    ensureAudio();
+    if (dc !== 0) {
+      const newX = Math.max(0, Math.min((COLS - 1) * CELL, player.x + dc * CELL));
+      if (newX !== player.x) { player.x = newX; sfxHop(); }
+      return;
+    }
+    if (dr !== 0) {
+      const newRow = player.row + dr;
+      if (newRow > START_ROW || newRow < GOAL_ROW) return;
+      player.row = newRow;
+      sfxHop();
+      if (newRow < maxProgressRow) { maxProgressRow = newRow; score += 10; }
+      if (newRow === GOAL_ROW) { tryLandGoal(); return; }
+      updateHud();
+    }
+  }
+
+  // ---------- update ----------
+  function update() {
+    if (!gameRunning) return;
+
+    timeLeft--;
+    if (timeLeft <= 0) { loseLife('road'); return; }
+
+    for (let row = 0; row < ROWS; row++) {
+      const type = LANE_TYPE[row];
+      if (type !== 'road' && type !== 'river') continue;
+      const list = lanes[row];
+      for (const e of list) {
+        e.x += e.speed;
+        if (e.speed > 0 && e.x - e.w / 2 > W + 40) e.x = -40 - e.w / 2;
+        if (e.speed < 0 && e.x + e.w / 2 < -40) e.x = W + 40 + e.w / 2;
+      }
+    }
+
+    const type = LANE_TYPE[player.row];
+    if (type === 'road') {
+      const cx = player.x + CELL / 2;
+      for (const e of lanes[player.row]) {
+        if (Math.abs(e.x - cx) < e.w / 2 + CELL * 0.32) { loseLife('road'); return; }
+      }
+    } else if (type === 'river') {
+      const cx = player.x + CELL / 2;
+      let onLog = null;
+      for (const e of lanes[player.row]) {
+        if (Math.abs(e.x - cx) < e.w / 2) { onLog = e; break; }
+      }
+      if (!onLog) { loseLife('water'); return; }
+      player.x += onLog.speed;
+      if (player.x < -CELL * 0.4 || player.x > W - CELL * 0.6) { loseLife('water'); return; }
+      player.x = Math.max(0, Math.min((COLS - 1) * CELL, player.x));
+    }
+
+    particles.forEach(p => { p.x += p.vx; p.y += p.vy; p.vy += 0.12; p.life--; });
+    particles = particles.filter(p => p.life > 0);
+
+    updateHud();
+  }
+
+  // ---------- input ----------
+  window.addEventListener('keydown', e => {
+    const active = document.activeElement;
+    if (active && active.tagName === 'INPUT') return;
+    if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') { movePlayer(0, -1); e.preventDefault(); }
+    else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') { movePlayer(0, 1); e.preventDefault(); }
+    else if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') { movePlayer(-1, 0); e.preventDefault(); }
+    else if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') { movePlayer(1, 0); e.preventDefault(); }
+  });
+
+  let touchStart = null;
+  canvas.addEventListener('touchstart', e => {
+    const t = e.touches[0];
+    touchStart = { x: t.clientX, y: t.clientY };
+  }, { passive: true });
+  canvas.addEventListener('touchend', e => {
+    if (!touchStart) return;
+    const t = e.changedTouches[0];
+    const dx = t.clientX - touchStart.x, dy = t.clientY - touchStart.y;
+    touchStart = null;
+    if (Math.max(Math.abs(dx), Math.abs(dy)) < 20) return;
+    if (Math.abs(dx) > Math.abs(dy)) movePlayer(0, dx > 0 ? 1 : -1);
+    else movePlayer(dy > 0 ? 1 : -1, 0);
+  }, { passive: true });
+
+  // ---------- draw ----------
+  function laneColor(row) {
+    const type = LANE_TYPE[row];
+    if (type === 'goal') return '#0a3018';
+    if (type === 'safe') return '#164a2a';
+    if (type === 'road') return '#2a2a2a';
+    return '#0d4a66';
+  }
+
+  function draw() {
+    ctx.clearRect(0, 0, W, H);
+
+    for (let row = 0; row < ROWS; row++) {
+      ctx.fillStyle = laneColor(row);
+      ctx.fillRect(0, row * ROW_H, W, ROW_H);
+      if (LANE_TYPE[row] === 'road') {
+        ctx.strokeStyle = 'rgba(255,255,255,0.25)';
+        ctx.setLineDash([10, 10]);
+        ctx.beginPath();
+        ctx.moveTo(0, row * ROW_H + ROW_H / 2);
+        ctx.lineTo(W, row * ROW_H + ROW_H / 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+    }
+
+    // goal slots
+    for (let i = 0; i < SLOT_COLS.length; i++) {
+      const c = SLOT_COLS[i];
+      const cx = c * CELL + CELL / 2, cy = ROW_H / 2;
+      ctx.beginPath();
+      ctx.arc(cx, cy, CELL * 0.38, 0, Math.PI * 2);
+      ctx.fillStyle = slots[i] ? '#3ddc6a' : '#12602f';
+      ctx.shadowColor = '#3ddc6a';
+      ctx.shadowBlur = slots[i] ? 12 : 0;
+      ctx.fill();
+      ctx.shadowBlur = 0;
+    }
+
+    if (gameRunning) {
+      for (let row = 0; row < ROWS; row++) {
+        const type = LANE_TYPE[row];
+        if (type !== 'road' && type !== 'river') continue;
+        for (const e of lanes[row]) {
+          ctx.save();
+          if (type === 'road') {
+            ctx.fillStyle = '#ff9a3d';
+            ctx.shadowColor = '#ff9a3d';
+          } else {
+            ctx.fillStyle = '#8b5a2b';
+            ctx.shadowColor = '#8b5a2b';
+          }
+          ctx.shadowBlur = 6;
+          ctx.beginPath();
+          ctx.roundRect(e.x - e.w / 2, row * ROW_H + ROW_H * 0.18, e.w, ROW_H * 0.64, 5);
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+
+      ctx.save();
+      ctx.translate(player.x + CELL / 2, player.row * ROW_H + ROW_H / 2);
+      ctx.fillStyle = '#3ddc6a';
+      ctx.shadowColor = '#8dffb0';
+      ctx.shadowBlur = 12;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, CELL * 0.32, CELL * 0.28, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = '#0a2a12';
+      ctx.beginPath(); ctx.arc(-6, -4, 2.5, 0, Math.PI * 2); ctx.arc(6, -4, 2.5, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+
+      particles.forEach(p => {
+        ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+        ctx.fillStyle = p.color;
+        ctx.fillRect(p.x - 2, p.y - 2, 4, 4);
+      });
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  function loop() {
+    update();
+    draw();
+    animId = requestAnimationFrame(loop);
+  }
+
+  function startGame(mode) {
+    ensureAudio();
+    selectedMode = mode;
+    sfxClick();
+    resetGame();
+    Object.values(screens).forEach(s => s.classList.remove('active'));
+    startMusic();
+    if (!animId) loop();
+  }
+
+  draw();
+})();
+</script>
+
+</body>
+</html>
